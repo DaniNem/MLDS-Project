@@ -173,4 +173,7 @@ cython_debug/
 # PyPI configuration file
 .pypirc
 features
-data
+feature_extraction/data
+.idea
+output
+clustering_results
