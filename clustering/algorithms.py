@@ -1,9 +1,16 @@
 import numpy as np
-from sklearn.cluster import KMeans, DBSCAN, AgglomerativeClustering, AffinityPropagation
+from sklearn.cluster import (
+    KMeans,
+    DBSCAN,
+    AgglomerativeClustering,
+    AffinityPropagation,
+    HDBSCAN,
+)
 from sklearn.mixture import GaussianMixture
 
-# from sklearn_extra.cluster import KMedoids
 
+
+import kmedoids
 from clustering.config import (
     KMEANS_CONFIG,
     DBSCAN_CONFIG,
@@ -11,6 +18,7 @@ from clustering.config import (
     GMM_CONFIG,
     AFFINITY_PROPAGATION_CONFIG,
     KMEDOIDS_CONFIG,
+    HDBSCAN_CONFIG,
 )
 
 
@@ -26,7 +34,7 @@ class ClusteringAlgorithm:
     def fit(self, features):
         """Fit the model to features."""
         self.features = features
-        self.model.fit(features)
+        self.model.fit(self.features)
         self.labels_ = self.model.labels_
         return self.labels_
 
@@ -41,12 +49,57 @@ class ClusteringAlgorithm:
         )
 
 
+class HDBSCANClustering(ClusteringAlgorithm):
+    """HDBSCAN clustering - memory efficient density-based clustering."""
+
+    def __init__(self, **kwargs):
+        super().__init__()
+        self.config = {**HDBSCAN_CONFIG}
+        self.config.update(kwargs)
+        print("HDBSCAN configuration:", self.config)
+        self.model = HDBSCAN(**self.config)
+
+    def fit(self, features):
+        """Fit HDBSCAN to features."""
+        self.features = features
+        self.model.fit(features)
+        self.labels_ = self.model.labels_
+        return self.labels_
+
+    def predict(self, features):
+        """Predict clusters for new data using HDBSCAN's approximate_predict."""
+        if hasattr(self.model, "approximate_predict"):
+            return self.model.approximate_predict(features)
+        raise NotImplementedError(
+            "Standard HDBSCAN doesn't support prediction on new samples."
+        )
+
+    def get_cluster_centers(self):
+        """Compute mean of points in each cluster as centers."""
+        if self.features is None or self.labels_ is None:
+            raise ValueError("Model must be fitted before getting cluster centers")
+
+        # Exclude noise points (label -1)
+        unique_labels = np.unique(self.labels_)
+        unique_labels = unique_labels[unique_labels != -1]
+
+        centers = []
+        for label in unique_labels:
+            mask = self.labels_ == label
+            center = np.mean(self.features[mask], axis=0)
+            centers.append(center)
+
+        return np.array(centers)
+
+
 class KMeansClustering(ClusteringAlgorithm):
     """K-Means clustering."""
 
     def __init__(self, **kwargs):
         super().__init__()
-        self.config = {**KMEANS_CONFIG, **kwargs}
+        self.config = {**KMEANS_CONFIG}
+        self.config.update(kwargs)
+        print(f"KMeans configuration: {self.config}")
         self.model = KMeans(**self.config)
 
     def get_cluster_centers(self):
@@ -61,7 +114,9 @@ class DBSCANClustering(ClusteringAlgorithm):
 
     def __init__(self, **kwargs):
         super().__init__()
-        self.config = {**DBSCAN_CONFIG, **kwargs}
+        self.config = {**DBSCAN_CONFIG}
+        self.config.update(kwargs)
+        print("DBSCAN configuration:", self.config)
         self.model = DBSCAN(**self.config)
 
     def get_cluster_centers(self):
@@ -87,7 +142,9 @@ class HierarchicalClustering(ClusteringAlgorithm):
 
     def __init__(self, **kwargs):
         super().__init__()
-        self.config = {**HIERARCHICAL_CONFIG, **kwargs}
+        self.config = {**HIERARCHICAL_CONFIG}
+        self.config.update(kwargs)
+        print(f"Hierarchical clustering configuration: {self.config}")
         self.model = AgglomerativeClustering(**self.config)
 
     def predict(self, features):
@@ -118,6 +175,7 @@ class GaussianMixtureModel(ClusteringAlgorithm):
     def __init__(self, **kwargs):
         super().__init__()
         self.config = {**GMM_CONFIG, **kwargs}
+        self.config['n_components'] = self.config.pop('n_clusters')  # Ensure n_components is set
         self.model = GaussianMixture(**self.config)
 
     def fit(self, features):
@@ -153,20 +211,26 @@ class AffinityPropagationClustering(ClusteringAlgorithm):
             return self.features[self.model.cluster_centers_indices_]
         return super().get_cluster_centers()
 
+from sklearn.metrics.pairwise import pairwise_distances
 
-# class KMedoidsClustering(ClusteringAlgorithm):
-#     """K-Medoids clustering."""
-#     def __init__(self, **kwargs):
-#         super().__init__()
-#         self.config = {**KMEDOIDS_CONFIG, **kwargs}
-#         self.model = KMedoids(**self.config)
-#
-#     def get_cluster_centers(self):
-#         """Get cluster centers (medoids)."""
-#         if hasattr(self.model, 'cluster_centers_'):
-#             return self.model.cluster_centers_
-#         return super().get_cluster_centers()
+class KMedoidsClustering(ClusteringAlgorithm):
+    """K-Medoids clustering."""
+    def __init__(self, **kwargs):
+        super().__init__()
+        self.metric = kwargs.pop('metric', 'euclidean')
+        self.config = {**KMEDOIDS_CONFIG, **kwargs}
+        self.model = kmedoids.KMedoids(**self.config)
 
+    def get_cluster_centers(self):
+        """Get cluster centers (medoids)."""
+        return self.features[self.model.medoid_indices_]
+
+    def fit(self, features):
+        self.features = features
+        distmatrix = pairwise_distances(self.features, metric=self.metric)
+        self.model.fit(distmatrix)
+        self.labels_ = self.model.labels_
+        return self.labels_
 
 def get_clustering_algorithm(algorithm_name, **kwargs):
     """Get clustering algorithm by name."""
@@ -176,7 +240,8 @@ def get_clustering_algorithm(algorithm_name, **kwargs):
         "hierarchical": HierarchicalClustering,
         "gmm": GaussianMixtureModel,
         "affinity_propagation": AffinityPropagationClustering,
-        #'kmedoids': KMedoidsClustering
+        "hdbscan": HDBSCANClustering,
+        'kmedoids': KMedoidsClustering
     }
 
     if algorithm_name.lower() not in algorithm_map:

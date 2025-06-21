@@ -96,8 +96,10 @@ def get_model(model_name, device, **kwargs):
     """Get a model and its transform based on model name."""
     if model_name == "resnet18":
         return build_resnet_extractor(device, model_name="resnet18")
-    if model_name == "resnet101":
+    elif model_name == "resnet101":
         return build_resnet_extractor(device, model_name="resnet101")
+    elif "resnet" in model_name:
+        return build_resnet_extractor(device, model_name=model_name)
     elif model_name == "vit_base_patch16_224":
         return build_vit_extractor(device, model_name="vit_base_patch16_224")
     elif model_name.startswith("openclip_"):

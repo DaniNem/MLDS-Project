@@ -1,22 +1,25 @@
 import os
 import argparse
-import numpy as np
-import torch
-from pathlib import Path
 
-from clustering.config import SUPPORTED_ALGORITHMS, OUTPUT_DIR, DATASET_CLASSES
+from sklearn.preprocessing import normalize
+from clustering.config import (
+    SUPPORTED_ALGORITHMS,
+    OUTPUT_DIR,
+    ALGORITHMS_WITH_N_CLUSTERS,
+)
 from clustering.algorithms import get_clustering_algorithm
 from clustering.utils import (
     load_features,
     save_clustering_results,
     visualize_clusters,
-    select_samples_from_clusters,
     save_selected_samples,
+    select_samples_from_clusters_center,
 )
 from clustering.evaluation import evaluate_clustering
+from general_utils import print_args
 
 
-def main():
+def get_arg_parser():
     parser = argparse.ArgumentParser(
         description="Run clustering algorithms on extracted features"
     )
@@ -44,7 +47,7 @@ def main():
     parser.add_argument(
         "--n_clusters",
         type=int,
-        default=None,
+        default=10,
         help="Number of clusters (overrides default)",
     )
     parser.add_argument(
@@ -60,8 +63,27 @@ def main():
         default=5,
         help="number of samples to select from each cluster",
     )
+    parser.add_argument(
+        "--metric",
+        type=str,
+        choices=["euclidean", "cosine"],
+        default="euclidean",
+        help="Metric for distance computation",
+    )
+    parser.add_argument(
+        "--normalize_features",
+        type=bool,
+        default=False,
+        help="Whether to normalize features before clustering",
+    )
 
-    args = parser.parse_args()
+    return parser
+
+
+def main():
+    args = get_arg_parser().parse_args()
+    # Print all arguments
+    print_args(args)
 
     # Create output directory
     os.makedirs(args.output_dir, exist_ok=True)
@@ -83,15 +105,27 @@ def main():
     if labels is not None:
         print(f"Loaded labels with shape: {labels.shape}")
 
+    if args.normalize_features:
+        print("Normalizing features...")
+        features = normalize(features, norm="l2")
+
     # Configure clustering algorithm
-    clustering_args = {}
-    if args.n_clusters is not None:
-        if args.algorithm in ["kmeans", "hierarchical", "gmm", "kmedoids"]:
-            clustering_args = {"n_clusters": args.n_clusters}
-        else:
-            print(
-                f"Warning: n_clusters parameter not applicable to {args.algorithm}, ignoring."
-            )
+    clustering_args = {
+        "metric": args.metric
+    }
+
+    if args.algorithm in ALGORITHMS_WITH_N_CLUSTERS:
+        clustering_args["n_clusters"] = args.n_clusters
+    else:
+        print(
+            f"Warning: n_clusters parameter not applicable to {args.algorithm}, ignoring."
+        )
+    if args.algorithm == "dbscan":
+        #TODO
+        clustering_args["min_samples"] = args.samples_from_cluster
+    if args.algorithm in ["kmeans", 'gmm']:
+        clustering_args.pop("metric")  # KMeans does not use a metric parameter
+
 
     # Initialize the clustering algorithm
     print(f"Initializing {args.algorithm} clustering...")
@@ -110,14 +144,19 @@ def main():
         cluster_centers = None
 
     print("Selecting representative samples from clusters...")
-    selected_samples = select_samples_from_clusters(
-        features,
-        cluster_labels,
-        num_samples=args.samples_from_cluster,  # You can make this a command line argument
-        selection_type="farthest",  # Or 'closest' based on your needs
+
+    selected_samples = select_samples_from_clusters_center(
+        features, cluster_labels, cluster_centers
     )
+
     save_selected_samples(
-        args.output_dir, args.model, args.dataset, args.algorithm, selected_samples
+        args.output_dir,
+        args.model,
+        args.dataset,
+        args.algorithm,
+        selected_samples,
+        args.normalize_features,
+        args.metric
     )
 
     # Evaluate clustering

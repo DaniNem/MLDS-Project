@@ -61,22 +61,15 @@ def numpy_to_python_type(obj):
     return obj
 
 
-def save_selected_samples(output_dir, model, dataset, algorithm, selected_samples):
+def save_selected_samples(
+    output_dir, model, dataset, algorithm, selected_samples, is_normalized, metric
+):
     selected_samples_path = os.path.join(
-        output_dir, f"{dataset}_{model}_{algorithm}_selected_samples.json"
+        output_dir,
+        f"{dataset}_{model}_{algorithm}_{len(selected_samples)}_selected_samples{'_normalized_features' if is_normalized else ''}_{metric}.pt",
     )
 
-    # Convert to JSON-serializable format if needed
-    selected_samples_json = {}
-    for cluster, data in selected_samples.items():
-        selected_samples_json[str(cluster)] = {
-            "indices": [int(idx) for idx in data["indices"]]
-        }
-        if "metadata" in data:
-            selected_samples_json[str(cluster)]["metadata"] = data["metadata"]
-
-    with open(selected_samples_path, "w") as f:
-        json.dump(selected_samples_json, f, indent=2)
+    torch.save(selected_samples, selected_samples_path)
 
     print(f"Selected samples saved to {selected_samples_path}")
 
@@ -165,6 +158,17 @@ def visualize_clusters(
     plt.show()
 
 
+def select_samples_from_clusters_center(features, cluster_labels, cluster_centers):
+    selected_indices = []
+    for cluster_id in range(len(cluster_centers)):
+        cluster_indices = (cluster_labels == cluster_id).nonzero()[0]
+        cluster_images = features[cluster_indices]
+        center = cluster_centers[cluster_id][None]  # .unsqueeze(0)
+        distances = np.linalg.norm(cluster_images - center, axis=1)
+        selected_indices.append(cluster_indices[distances.argmin().item()].item())
+    return selected_indices
+
+
 def select_samples_from_clusters(
     features,
     cluster_labels,
@@ -196,6 +200,7 @@ def select_samples_from_clusters(
     dict
         Dictionary mapping cluster indices to selected sample information
     """
+    raise NotImplemented()
     import numpy as np
     from sklearn.metrics.pairwise import pairwise_distances
 

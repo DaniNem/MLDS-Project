@@ -13,11 +13,12 @@ def extract_features_for_dataset(model_name, dataset_name):
 
     # Get model configuration
     if model_name not in SUPPORTED_MODELS:
-        raise ValueError(
+        print(
             f"Model {model_name} not supported. Choose from: {list(SUPPORTED_MODELS.keys())}"
         )
-
-    model_config = SUPPORTED_MODELS[model_name]
+        model_config = {"output_dir": f"../features/{model_name}/"}
+    else:
+        model_config = SUPPORTED_MODELS[model_name]
     base_output_dir = model_config["output_dir"]
 
     # Create dataset-specific output directory
@@ -64,7 +65,7 @@ def main():
     )
     parser.add_argument(
         "--model",
-        choices=list(SUPPORTED_MODELS.keys()),
+        #choices=list(SUPPORTED_MODELS.keys()),
         default="resnet18",
         help="Model to use for feature extraction",
     )

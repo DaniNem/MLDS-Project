@@ -8,6 +8,22 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torchvision.transforms as T
+import random
+import numpy as np
+
+from general_utils import print_args
+
+
+def set_seed(seed):
+    """Set seed for reproducibility"""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)  # for multi-GPU
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 
 class CNNClassifier(nn.Module):
@@ -49,7 +65,49 @@ class CNNClassifier(nn.Module):
         return self.classifier(x)
 
 
-def get_train_valid_loaders(dataset_name, json_path, transform=None):
+def get_random_balanced_subset(train_dataset, samples_per_class):
+    # Randomly sample X instances from each class
+    targets = np.array(train_dataset.targets)
+    all_indices = []
+
+    # Get unique classes
+    unique_classes = set(train_dataset.targets)
+
+    # For each class, randomly select samples_per_class samples
+    for class_idx in unique_classes:
+        class_indices = np.where(targets == class_idx)[0]
+
+        # If there are fewer samples than requested, take all of them
+        if len(class_indices) <= samples_per_class:
+            selected_indices = class_indices
+        else:
+            selected_indices = np.random.choice(
+                class_indices, size=samples_per_class, replace=False
+            )
+
+        all_indices.extend(selected_indices)
+    print(f"Randomly selected {samples_per_class} samples per class")
+    return all_indices
+
+
+def get_random_subset(train_dataset, samples_per_class):
+    # Randomly sample X instances from each class
+    targets = np.array(train_dataset.targets)
+    # Get unique classes
+    unique_classes = set(train_dataset.targets)
+
+    all_indices = np.random.choice(
+        np.arange(len(targets)),
+        size=samples_per_class * len(unique_classes),
+        replace=False,
+    )
+    print(
+        f"Randomly selected {samples_per_class * len(unique_classes)} from the dataset"
+    )
+    return all_indices
+
+
+def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transform=None):
     if dataset_name.lower() == "cifar10":
         train_dataset = CIFAR10(
             root="./feature_extraction/data", train=True, transform=transform
@@ -57,16 +115,20 @@ def get_train_valid_loaders(dataset_name, json_path, transform=None):
         valid_dataset = CIFAR10(
             root="./feature_extraction/data", train=False, transform=transform
         )
-    with open(json_path, "r") as f:
-        selected_data = json.load(f)
-    all_indices = []
-    for cluster_id, cluster_data in selected_data.items():
-        all_indices.extend(cluster_data["indices"])
-
+    if not indices_path is None:
+        all_indices = torch.load(indices_path, weights_only=True)
+    elif all_indices is None:
+        print("No JSON path provided, using random balanced subset")
+        # all_indices = get_random_subset(train_dataset, samples_per_class=100)
+        all_indices = get_random_balanced_subset(train_dataset, samples_per_class=100)
+    else:
+        print(f"Using provided indices from all_indices")
     # Remove duplicates and sort
     all_indices = sorted(list(set(all_indices)))
 
     train_dataset = Subset(train_dataset, all_indices)
+    print(f"number of training samples: {len(train_dataset)}")
+    print(f"number of validation samples: {len(valid_dataset)}")
     return train_dataset, valid_dataset
 
 
@@ -77,18 +139,26 @@ def main():
     parser.add_argument(
         "--dataset_name", type=str, default="cifar10", help="dataset name"
     )
-    parser.add_argument("--json_path", type=str, required=True, help="dataset name")
-    parser.add_argument("--batch_size", type=int, default=16, help="Batch size")
-    parser.add_argument("--lr", type=float, default=0.01, help="Learning rate")
-    parser.add_argument("--epochs", type=int, default=50, help="Number of epochs")
+    parser.add_argument(
+        "--indices_path", type=str, required=False, default=None, help="dataset name"
+    )
+    parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
+    parser.add_argument("--lr", type=float, default=0.001, help="Learning rate")
+    parser.add_argument("--epochs", type=int, default=100, help="Number of epochs")
     parser.add_argument(
         "--output_dir",
         type=str,
         default="./output",
         help="Output directory for trained model",
     )
-
+    parser.add_argument(
+        "--seed", type=int, default=42, help="Random seed for reproducibility"
+    )
     args = parser.parse_args()
+    # Print all arguments
+    print_args(args)
+    # Set seed for reproducibility
+    set_seed(args.seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
@@ -108,10 +178,12 @@ def main():
 
     # Load features
     train_dataset, valid_dataset = get_train_valid_loaders(
-        dataset_name=args.dataset_name, json_path=args.json_path, transform=transform
+        dataset_name=args.dataset_name, indices_path=args.indices_path, transform=transform
     )
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True)
-    valid_loader = DataLoader(valid_dataset, batch_size=args.batch_size)
+    train_loader = DataLoader(
+        train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=4
+    )
+    valid_loader = DataLoader(valid_dataset, batch_size=args.batch_size, num_workers=4)
 
     # Create model
     num_classes = len(valid_dataset.classes)
@@ -121,8 +193,9 @@ def main():
 
     # Define loss function and optimizer
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.SGD(model.parameters(), lr=args.lr)
+    optimizer = optim.Adam(model.parameters(), lr=args.lr)
 
+    best_val_acc = 0.0
     # Training loop
     for epoch in range(args.epochs):
         # Training phase
@@ -166,18 +239,20 @@ def main():
 
         val_loss = val_loss / len(valid_loader.dataset)
         val_acc = val_correct / val_total
-
+        best_val_acc = max(best_val_acc, val_acc)
         print(
             f"Epoch {epoch + 1}/{args.epochs} - "
             f"Train Loss: {train_loss:.4f}, Train Acc: {train_acc:.4f}, "
             f"Val Loss: {val_loss:.4f}, Val Acc: {val_acc:.4f}"
         )
 
+    print(f"Best validation accuracy: {best_val_acc:.4f}")
     # Save the trained model
-    torch.save(
-        model.state_dict(), os.path.join(args.output_dir, "simple_classifier.pth")
-    )
-    print(f'Model saved to {os.path.join(args.output_dir, "simple_classifier.pth")}')
+    # torch.save(
+    #     model.state_dict(), os.path.join(args.output_dir, "simple_classifier.pth")
+    # )
+    # print(f'Model saved to {os.path.join(args.output_dir, "simple_classifier.pth")}')
+    #
 
 
 if __name__ == "__main__":

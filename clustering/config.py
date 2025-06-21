@@ -1,15 +1,14 @@
 # Configuration settings for clustering algorithms
-KMEANS_CONFIG = {"n_clusters": 10, "random_state": 42, "n_init": "auto"}
+KMEANS_CONFIG = {"random_state": 42, "n_init": "auto"}
 
-DBSCAN_CONFIG = {"eps": 0.5, "min_samples": 5}
+DBSCAN_CONFIG = {"eps": 0.8, "min_samples": 5}
 
 HIERARCHICAL_CONFIG = {
-    "n_clusters": 10,
     "linkage": "ward",  # Options: ward, complete, average, single
 }
 
 GMM_CONFIG = {
-    "n_components": 10,
+    #"n_components": 10,
     "random_state": 42,
     "covariance_type": "full",  # Options: full, tied, diag, spherical
 }
@@ -21,7 +20,16 @@ AFFINITY_PROPAGATION_CONFIG = {
     "random_state": 42,
 }
 
-KMEDOIDS_CONFIG = {"n_clusters": 10, "method": "alternate", "random_state": 42}
+KMEDOIDS_CONFIG = {"method": "fasterpam", "random_state": 42}
+
+
+HDBSCAN_CONFIG = {
+    "min_cluster_size": 100,
+    "min_samples": 10,
+    "metric": "euclidean",
+    "cluster_selection_method": "eom",  # 'eom' is more robust than 'leaf'
+}
+
 
 # Dataset classes mapping
 DATASET_CLASSES = {"cifar10": 10, "mnist": 10, "fashion_mnist": 10}
@@ -34,7 +42,9 @@ SUPPORTED_ALGORITHMS = [
     "gmm",
     "affinity_propagation",
     "kmedoids",
+    "hdbscan",
 ]
 
+ALGORITHMS_WITH_N_CLUSTERS = ["kmeans", "hierarchical", "gmm", "kmedoids"]
 # Output directory for results
 OUTPUT_DIR = "../clustering_results/"
