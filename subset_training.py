@@ -12,6 +12,7 @@ import random
 import numpy as np
 
 from general_utils import print_args
+from tinyimagenet import TinyImageNet
 
 
 def set_seed(seed):
@@ -27,7 +28,7 @@ def set_seed(seed):
 
 
 class CNNClassifier(nn.Module):
-    def __init__(self, input_channels=3, num_classes=10, dropout_rate=0.25):
+    def __init__(self, input_channels=3, num_classes=10, dropout_rate=0.25, image_input_size=32):
         super(CNNClassifier, self).__init__()
 
         self.features = nn.Sequential(
@@ -51,7 +52,7 @@ class CNNClassifier(nn.Module):
 
         # We'll infer the flattened size by passing a dummy input through the features block
         self._dummy_input = torch.zeros(
-            1, input_channels, 32, 32
+            1, input_channels, image_input_size, image_input_size
         )  # Adjust input size as needed
         with torch.no_grad():
             out = self.features(self._dummy_input)
@@ -90,24 +91,23 @@ def get_random_balanced_subset(train_dataset, samples_per_class):
     return all_indices
 
 
-def get_random_subset(train_dataset, samples_per_class):
+def get_random_subset(train_dataset, random_subset_size):
     # Randomly sample X instances from each class
     targets = np.array(train_dataset.targets)
     # Get unique classes
-    unique_classes = set(train_dataset.targets)
 
     all_indices = np.random.choice(
         np.arange(len(targets)),
-        size=samples_per_class * len(unique_classes),
+        size=random_subset_size,
         replace=False,
     )
     print(
-        f"Randomly selected {samples_per_class * len(unique_classes)} from the dataset"
+        f"Randomly selected {random_subset_size} from the dataset"
     )
     return all_indices
 
 
-def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transform=None):
+def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transform=None, random_subset_size=None):
     if dataset_name.lower() == "cifar10":
         train_dataset = CIFAR10(
             root="./feature_extraction/data", train=True, transform=transform
@@ -115,12 +115,19 @@ def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transf
         valid_dataset = CIFAR10(
             root="./feature_extraction/data", train=False, transform=transform
         )
+    elif dataset_name.lower() == "tinyimagenet":
+        train_dataset = TinyImageNet(
+            root="./feature_extraction/data", train=True, transform=transform
+        )
+        valid_dataset = TinyImageNet(
+            root="./feature_extraction/data", train=False, transform=transform
+        )
     if not indices_path is None:
         all_indices = torch.load(indices_path, weights_only=True)
     elif all_indices is None:
         print("No JSON path provided, using random balanced subset")
-        # all_indices = get_random_subset(train_dataset, samples_per_class=100)
-        all_indices = get_random_balanced_subset(train_dataset, samples_per_class=100)
+        all_indices = get_random_subset(train_dataset, random_subset_size=random_subset_size)
+        #all_indices = get_random_balanced_subset(train_dataset, samples_per_class=100)
     else:
         print(f"Using provided indices from all_indices")
     # Remove duplicates and sort
@@ -141,6 +148,9 @@ def main():
     )
     parser.add_argument(
         "--indices_path", type=str, required=False, default=None, help="dataset name"
+    )
+    parser.add_argument(
+        "--random_subset_size", type=int, required=False, default=None, help="random subset size"
     )
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size")
     parser.add_argument("--lr", type=float, default=0.001, help="Learning rate")
@@ -178,7 +188,7 @@ def main():
 
     # Load features
     train_dataset, valid_dataset = get_train_valid_loaders(
-        dataset_name=args.dataset_name, indices_path=args.indices_path, transform=transform
+        dataset_name=args.dataset_name, indices_path=args.indices_path, transform=transform, random_subset_size=args.random_subset_size
     )
     train_loader = DataLoader(
         train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=4
@@ -186,9 +196,10 @@ def main():
     valid_loader = DataLoader(valid_dataset, batch_size=args.batch_size, num_workers=4)
 
     # Create model
+    image_input_size = valid_dataset[0][0].shape[-1]
     num_classes = len(valid_dataset.classes)
     model = CNNClassifier(
-        input_channels=3, num_classes=num_classes, dropout_rate=0.25
+        input_channels=3, num_classes=num_classes, dropout_rate=0.25, image_input_size=image_input_size
     ).to(device)
 
     # Define loss function and optimizer

@@ -32,4 +32,4 @@ SUPPORTED_MODELS = {
 }
 
 # Supported datasets
-SUPPORTED_DATASETS = ["cifar10", "mnist", "fashion_mnist"]
+SUPPORTED_DATASETS = ["cifar10", "mnist", "fashion_mnist",'tinyimagenet']
