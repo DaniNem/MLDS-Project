@@ -1,6 +1,7 @@
 from torchvision.datasets import CIFAR10, MNIST, FashionMNIST
 from torch.utils.data import DataLoader
 
+from flowers102 import MyFlowers102
 from tinyimagenet import TinyImageNet
 
 
@@ -13,6 +14,7 @@ def get_dataset_loader(
         "mnist": MNIST,
         "fashion_mnist": FashionMNIST,
         'tinyimagenet': TinyImageNet,
+        'flower102': MyFlowers102
     }
 
     if dataset_name.lower() not in dataset_map:

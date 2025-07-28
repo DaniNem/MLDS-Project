@@ -102,6 +102,8 @@ def get_model(model_name, device, **kwargs):
         return build_resnet_extractor(device, model_name=model_name)
     elif model_name == "vit_base_patch16_224":
         return build_vit_extractor(device, model_name="vit_base_patch16_224")
+    elif model_name == "vit_small_patch16_224.dino":
+        return build_vit_extractor(device, model_name="vit_small_patch16_224.dino")
     elif model_name.startswith("openclip_"):
         return build_openclip_extractor(device, **kwargs)
     else:

@@ -11,6 +11,7 @@ import torchvision.transforms as T
 import random
 import numpy as np
 
+from flowers102 import MyFlowers102
 from general_utils import print_args
 from tinyimagenet import TinyImageNet
 
@@ -108,19 +109,32 @@ def get_random_subset(train_dataset, random_subset_size):
 
 
 def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transform=None, random_subset_size=None):
+    if isinstance(transform, dict):
+        train_transform = transform['train']
+        valid_transform = transform['val']
+    else:
+        train_transform = transform
+        valid_transform = transform
     if dataset_name.lower() == "cifar10":
         train_dataset = CIFAR10(
-            root="./feature_extraction/data", train=True, transform=transform
+            root="./feature_extraction/data", train=True, transform=train_transform
         )
         valid_dataset = CIFAR10(
-            root="./feature_extraction/data", train=False, transform=transform
+            root="./feature_extraction/data", train=False, transform=valid_transform
         )
     elif dataset_name.lower() == "tinyimagenet":
         train_dataset = TinyImageNet(
-            root="./feature_extraction/data", train=True, transform=transform
+            root="./feature_extraction/data", train=True, transform=train_transform
         )
         valid_dataset = TinyImageNet(
-            root="./feature_extraction/data", train=False, transform=transform
+            root="./feature_extraction/data", train=False, transform=valid_transform
+        )
+    elif dataset_name.lower() == "flower102":
+        train_dataset = MyFlowers102(
+            root="./feature_extraction/data",train=True, transform=train_transform
+        )
+        valid_dataset = MyFlowers102(
+            root="./feature_extraction/data", train=False, transform=valid_transform
         )
     if not indices_path is None:
         all_indices = torch.load(indices_path, weights_only=True)
