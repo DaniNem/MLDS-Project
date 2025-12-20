@@ -1,7 +1,7 @@
-from torchvision.datasets import CIFAR10, MNIST, FashionMNIST
+from torchvision.datasets import CIFAR10, MNIST, FashionMNIST, CIFAR100, SVHN, Food101
 from torch.utils.data import DataLoader
 
-from flowers102 import MyFlowers102
+from flowers102 import MyFlowers102, MyBalancedFlowers102
 from tinyimagenet import TinyImageNet
 
 
@@ -14,7 +14,12 @@ def get_dataset_loader(
         "mnist": MNIST,
         "fashion_mnist": FashionMNIST,
         'tinyimagenet': TinyImageNet,
-        'flower102': MyFlowers102
+        'flower102': MyFlowers102,
+        "balanced_flower102" : MyBalancedFlowers102,
+        "cifar100" : CIFAR100,
+        'svhn': SVHN,
+        'food101' : Food101
+
     }
 
     if dataset_name.lower() not in dataset_map:
@@ -23,5 +28,9 @@ def get_dataset_loader(
         )
 
     dataset_class = dataset_map[dataset_name.lower()]
-    ds = dataset_class(root=root, train=train, download=True, transform=transform)
+
+    if dataset_class is  SVHN or dataset_class is Food101:
+        ds = dataset_class(root=root,split="train" if train else "test", download=True,  transform=transform)
+    else:
+        ds = dataset_class(root=root, train=train, download=True, transform=transform)
     return DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)

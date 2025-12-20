@@ -4,6 +4,31 @@ import timm
 import open_clip
 import torchvision.transforms as T
 from timm.data import create_transform
+from transformers import AutoImageProcessor, AutoModel
+
+
+class HGFeatureExtractor(nn.Module):
+    def __init__(self, model_name):
+        super().__init__()
+        self.model = AutoModel.from_pretrained(model_name)
+
+    def forward(self, pixel_values):
+        outputs = self.model(pixel_values=pixel_values)
+        if hasattr(outputs, "pooler_output") and outputs.pooler_output is not None:
+            return outputs.pooler_output
+        else:
+            return outputs.last_hidden_state[:, 0, :]
+
+
+# 2) Processor as dataset transform
+class HFTransform:
+    def __init__(self, processor):
+        self.processor = processor
+
+    def __call__(self, image):
+        return self.processor(image, return_tensors="pt")["pixel_values"].squeeze(0)
+
+
 
 
 def get_transform(mean, std, resize=256, crop_size=224):
@@ -38,6 +63,7 @@ def build_vit_extractor(device, model_name="vit_base_patch16_224", **kwargs):
     # Extract the default config
     cfg = model.default_cfg
 
+    print(cfg)
     # Create transform using model config
     test_transform = create_transform(
         input_size=cfg["input_size"],
@@ -57,6 +83,12 @@ def build_vit_extractor(device, model_name="vit_base_patch16_224", **kwargs):
     model.to(device).eval()
     return model, test_transform
 
+
+def build_hugginface_model(device, model_name="facebook/ijepa_vitg16_22k", **kwargs):
+    model = HGFeatureExtractor(model_name).to(device)
+    model.to(device).eval()
+    transforms = HFTransform(AutoImageProcessor.from_pretrained(model_name))
+    return model, transforms
 
 def build_resnet_extractor(device, model_name="resnet18", **kwargs):
     """Build a ResNet18 feature extractor."""
@@ -104,6 +136,18 @@ def get_model(model_name, device, **kwargs):
         return build_vit_extractor(device, model_name="vit_base_patch16_224")
     elif model_name == "vit_small_patch16_224.dino":
         return build_vit_extractor(device, model_name="vit_small_patch16_224.dino")
+    elif model_name == "vit_small_patch14_dinov2.lvd142m":
+        return build_vit_extractor(device, model_name="vit_small_patch14_dinov2.lvd142m")
+    elif model_name == "vit_giant_patch14_dinov2.lvd142m":
+        return build_vit_extractor(device, model_name="vit_giant_patch14_dinov2.lvd142m")
+    elif model_name == "facebook/ijepa_vitg16_22k":
+        return build_hugginface_model(device, model_name="facebook/ijepa_vitg16_22k")
+    elif model_name == 'facebook/dinov3-vits16-pretrain-lvd1689m':
+        return build_hugginface_model(device, model_name="facebook/dinov3-vits16-pretrain-lvd1689m")
+    elif model_name == 'facebook/dinov3-vitl16-pretrain-lvd1689m':
+        return build_hugginface_model(device, model_name="facebook/dinov3-vitl16-pretrain-lvd1689m")
+    elif model_name == 'facebook/dinov3-vith16plus-pretrain-lvd1689m':
+        return build_hugginface_model(device, model_name="facebook/dinov3-vith16plus-pretrain-lvd1689m")
     elif model_name.startswith("openclip_"):
         return build_openclip_extractor(device, **kwargs)
     else:

@@ -4,7 +4,7 @@ import torch
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # Data configuration
-BATCH_SIZE = 128
+BATCH_SIZE = 4#128
 NUM_WORKERS = 4
 
 # Supported models
@@ -32,4 +32,4 @@ SUPPORTED_MODELS = {
 }
 
 # Supported datasets
-SUPPORTED_DATASETS = ["cifar10", "mnist", "fashion_mnist", 'tinyimagenet', 'flower102']
+SUPPORTED_DATASETS = ["cifar10", "mnist", "fashion_mnist", 'tinyimagenet', 'flower102', "cifar100", "svhn","balanced_flower102", 'food101']

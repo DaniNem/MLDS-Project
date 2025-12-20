@@ -30,6 +30,9 @@ HDBSCAN_CONFIG = {
     "cluster_selection_method": "eom",  # 'eom' is more robust than 'leaf'
 }
 
+CORSET_CONFIG = {
+    "metric": "euclidean",
+}
 
 # Dataset classes mapping
 DATASET_CLASSES = {"cifar10": 10, "mnist": 10, "fashion_mnist": 10}
@@ -43,8 +46,9 @@ SUPPORTED_ALGORITHMS = [
     "affinity_propagation",
     "kmedoids",
     "hdbscan",
+    "kcenter"
 ]
 
-ALGORITHMS_WITH_N_CLUSTERS = ["kmeans", "hierarchical", "gmm", "kmedoids"]
+ALGORITHMS_WITH_N_CLUSTERS = ["kmeans", "hierarchical", "gmm", "kmedoids", "kcenter"]
 # Output directory for results
 OUTPUT_DIR = "../clustering_results/"

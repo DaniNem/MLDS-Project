@@ -1,7 +1,7 @@
 import os
 import argparse
 import torch.optim as optim
-from torchvision.datasets import CIFAR10, MNIST, FashionMNIST
+from torchvision.datasets import CIFAR10, MNIST, FashionMNIST, SVHN, CIFAR100
 from torch.utils.data import DataLoader, TensorDataset, Subset
 import json
 import torch
@@ -11,7 +11,7 @@ import torchvision.transforms as T
 import random
 import numpy as np
 
-from flowers102 import MyFlowers102
+from flowers102 import MyFlowers102, MyBalancedFlowers102
 from general_utils import print_args
 from tinyimagenet import TinyImageNet
 
@@ -122,6 +122,13 @@ def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transf
         valid_dataset = CIFAR10(
             root="./feature_extraction/data", train=False, transform=valid_transform
         )
+    elif dataset_name.lower() == "cifar100":
+        train_dataset = CIFAR100(
+            root="./feature_extraction/data", train=True, transform=train_transform
+        )
+        valid_dataset = CIFAR100(
+            root="./feature_extraction/data", train=False, transform=valid_transform
+        )
     elif dataset_name.lower() == "tinyimagenet":
         train_dataset = TinyImageNet(
             root="./feature_extraction/data", train=True, transform=train_transform
@@ -136,6 +143,22 @@ def get_train_valid_loaders(dataset_name, indices_path, all_indices=None, transf
         valid_dataset = MyFlowers102(
             root="./feature_extraction/data", train=False, transform=valid_transform
         )
+    elif dataset_name.lower() == 'balanced_flower102':
+        train_dataset = MyBalancedFlowers102(
+            root="./feature_extraction/data", train=True, transform=train_transform
+        )
+        valid_dataset = MyBalancedFlowers102(
+            root="./feature_extraction/data", train=False, transform=valid_transform
+        )
+    elif dataset_name.lower() == "svhn":
+        train_dataset = SVHN(
+            root="./feature_extraction/data", split="train", transform=train_transform
+        )
+        valid_dataset = SVHN(
+            root="./feature_extraction/data", split="test", transform=valid_transform
+        )
+    else:
+        raise ValueError(f"Dataset {dataset_name} is not supported")
     if not indices_path is None:
         all_indices = torch.load(indices_path, weights_only=True)
     elif all_indices is None:

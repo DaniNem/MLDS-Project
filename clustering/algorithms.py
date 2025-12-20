@@ -7,7 +7,7 @@ from sklearn.cluster import (
     HDBSCAN,
 )
 from sklearn.mixture import GaussianMixture
-
+from sklearn.metrics.pairwise import pairwise_distances
 
 
 import kmedoids
@@ -211,7 +211,7 @@ class AffinityPropagationClustering(ClusteringAlgorithm):
             return self.features[self.model.cluster_centers_indices_]
         return super().get_cluster_centers()
 
-from sklearn.metrics.pairwise import pairwise_distances
+
 
 class KMedoidsClustering(ClusteringAlgorithm):
     """K-Medoids clustering."""
