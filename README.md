@@ -194,28 +194,5 @@ These were used for running experiments and generating plots.
 
 ---
 
-## Troubleshooting
 
-- **`ModuleNotFoundError: config`**  
-  You ran feature extraction from the wrong directory. Do:
-  `cd feature_extraction && python main.py ...`
-- **Paths go “outside” the repo**  
-  Some defaults use `../`. Override with flags like `--output_dir ./clustering_results`.
-- **`--normalize_features` behaves oddly**  
-  It’s currently declared as `type=bool` in argparse. If you need it, pass `--normalize_features True`.
-
----
-
-## Paper
-
-The implementation here follows the paper’s core idea: **cluster in pretrained embedding space** and pick **one representative per cluster**.
-
-If you use this code, please cite the work.
-
----
-
-## License
-
-Add a license file if you plan to publish this repo publicly.
-(Recommended: MIT)
 
