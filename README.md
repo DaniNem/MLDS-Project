@@ -2,7 +2,7 @@
 ### Finding an Optimal Small Training Subset with Pretrained Vision Embeddings
 
 <p align="center">
-  <img src="assets/full_image.png" alt="Three-stage pipeline: feature extraction → clustering in embedding space → train on representatives" width="95%"/>
+  <img src="full_image.png" alt="Three-stage pipeline: feature extraction → clustering in embedding space → train on representatives" width="95%"/>
 </p>
 
 > **TL;DR**  
