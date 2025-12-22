@@ -101,12 +101,8 @@ features/<model>/<dataset>/
 ```
 
 Supported datasets are listed in `feature_extraction/config.py`:
-`cifar10, cifar100, svhn, tinyimagenet, flower102, balanced_flower102, food101, ...`
+`cifar10, cifar100, svhn, tinyimagenet,flowers102, food101
 
-Supported embedding models include (see `feature_extraction/config.py`):
-- `resnet18`, `resnet101`
-- `vit_base_patch16_224`
-- `openclip_vit_b_32`, `openclip_vit_b_16`, `openclip_vit-H14`
 
 ---
 
