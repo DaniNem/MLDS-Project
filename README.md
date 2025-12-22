@@ -2,7 +2,7 @@
 ### Finding an Optimal Small Training Subset with Pretrained Vision Embeddings
 
 <p align="center">
-  <img src="assets/pipeline.png" alt="Three-stage pipeline: feature extraction → clustering in embedding space → train on representatives" width="95%"/>
+  <img src="assets/full_image.png" alt="Three-stage pipeline: feature extraction → clustering in embedding space → train on representatives" width="95%"/>
 </p>
 
 > **TL;DR**  
@@ -50,7 +50,7 @@ If you care about **data efficiency**, this is for you.
 ├── models/                # Small CNN / ResNet training code
 ├── experiments/           # Reproducible experiment configs
 ├── assets/
-│   └── pipeline.png       # Pipeline diagram used above
+│   └── full_image.png       # Pipeline diagram used above
 ├── requirements.txt
 └── README.md
 ```
