@@ -7,7 +7,7 @@
 
 > **Goal:** Given a large image pool and a labeling budget of **N**, pick **N representative training samples** (via clustering in pretrained embedding space) and train a small downstream model on that subset.
 
-This repo contains the **code** for the experiments/pipeline. The **theory + results** live in the paper(s).
+This repo contains the **code** for the experiments/pipeline. The **theory + results** live in the paper.
 
 ---
 
