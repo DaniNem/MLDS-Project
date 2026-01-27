@@ -1,4 +1,3 @@
-# MLDS-Project
 ### Finding an Optimal Small Training Subset with Pretrained Vision Embeddings
 
 <p align="center">
